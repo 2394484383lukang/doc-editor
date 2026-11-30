@@ -17,10 +17,10 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
+import type { IWorkbookData } from '@univerjs/presets'
 import type {
   DocType,
   DocumentSummary,
-  ExcelWorkbookData,
   ExportPermissions,
   PdfEditsData,
   StoredDocument,
@@ -34,7 +34,13 @@ import {
   saveDocumentDraft,
 } from './storage/db'
 import { exportHtmlToDocxBlob, parseDocxToHtml } from './utils/wordUtils'
-import { exportExcelToXlsxBlob, parseExcelFile } from './utils/excelUtils'
+import {
+  createEmptyUniverWorkbook,
+  exportUniverToCsvBlob,
+  exportUniverToXlsxBlob,
+  legacyExcelToUniver,
+  parseExcelFileToUniver,
+} from './utils/excelUtils'
 import { exportEditedPdfBlob, initPdfEdits } from './utils/pdfUtils'
 import {
   createBlankExcelDocument,
@@ -118,7 +124,7 @@ export default function App() {
   const docNameRef = useRef('')
   const latestDraftRef = useRef<{
     wordHtml?: string
-    excelData?: ExcelWorkbookData
+    univerWorkbook?: Partial<IWorkbookData>
     pdfEdits?: PdfEditsData
   }>({})
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -153,7 +159,7 @@ export default function App() {
     if (doc.type === 'word' && wordEditorRef.current) {
       latestDraftRef.current = { wordHtml: wordEditorRef.current.getLatestHtml() }
     } else if (doc.type === 'excel' && excelEditorRef.current) {
-      latestDraftRef.current = { excelData: excelEditorRef.current.getLatestData() }
+      latestDraftRef.current = { univerWorkbook: excelEditorRef.current.getLatestData() }
     } else if (doc.type === 'pdf' && pdfEditorRef.current) {
       latestDraftRef.current = { pdfEdits: pdfEditorRef.current.getLatestEdits() }
     }
@@ -233,14 +239,21 @@ export default function App() {
       clearTimeout(autoSaveTimerRef.current)
       autoSaveTimerRef.current = null
     }
-    latestDraftRef.current = {
-      wordHtml: doc.wordHtml,
-      excelData: doc.excelData,
-      pdfEdits: doc.pdfEdits,
+    let normalizedDoc = doc
+    if (doc.type === 'excel' && !doc.univerWorkbook) {
+      const migrated = doc.excelData
+        ? legacyExcelToUniver(doc.excelData, doc.name)
+        : createEmptyUniverWorkbook(doc.name)
+      normalizedDoc = { ...doc, univerWorkbook: migrated }
     }
-    setActiveDoc(doc)
-    setDocName(doc.name)
-    setLastSavedAt(doc.updatedAt)
+    latestDraftRef.current = {
+      wordHtml: normalizedDoc.wordHtml,
+      univerWorkbook: normalizedDoc.univerWorkbook,
+      pdfEdits: normalizedDoc.pdfEdits,
+    }
+    setActiveDoc(normalizedDoc)
+    setDocName(normalizedDoc.name)
+    setLastSavedAt(normalizedDoc.updatedAt)
     setIsDirty(false)
   }, [])
 
@@ -274,7 +287,7 @@ export default function App() {
           wordHtml,
         }
       } else if (detected === 'excel') {
-        const excelData = await parseExcelFile(buffer, file.name)
+        const univerWorkbook = await parseExcelFileToUniver(buffer, file.name)
         newDoc = {
           id: generateId('doc'),
           name: file.name,
@@ -283,7 +296,7 @@ export default function App() {
           updatedAt: now,
           size: file.size,
           originalFile: buffer,
-          excelData,
+          univerWorkbook,
         }
       } else {
         const pdfEdits = await initPdfEdits(buffer)
@@ -365,8 +378,8 @@ export default function App() {
         const filename = ensureExtension(currentName, '.docx')
         downloadBlob(blob, filename)
         showToast(`已导出 ${filename}${permSuffix}`, 'success')
-      } else if (target.type === 'excel' && draft.excelData) {
-        const blob = await exportExcelToXlsxBlob(draft.excelData, permissions)
+      } else if (target.type === 'excel' && draft.univerWorkbook) {
+        const blob = await exportUniverToXlsxBlob(draft.univerWorkbook, permissions)
         const filename = ensureExtension(currentName, '.xlsx')
         downloadBlob(blob, filename)
         showToast(`已导出 ${filename}${permSuffix}`, 'success')
@@ -399,13 +412,23 @@ export default function App() {
   )
 
   const handleExcelDirtyChange = useCallback(
-    (excelData: ExcelWorkbookData) => {
-      latestDraftRef.current = { excelData }
+    (univerWorkbook: Partial<IWorkbookData>) => {
+      latestDraftRef.current = { univerWorkbook }
       setIsDirty(true)
       scheduleAutoSave()
     },
     [scheduleAutoSave],
   )
+
+  const handleExportCsv = useCallback(() => {
+    const target = activeDocRef.current
+    if (!target || target.type !== 'excel') return
+    const draft = collectLatestDraft()
+    if (!draft.univerWorkbook) return
+    const filename = ensureExtension(docNameRef.current || target.name, '.csv')
+    downloadBlob(exportUniverToCsvBlob(draft.univerWorkbook), filename)
+    showToast(`已导出 ${filename}`, 'success')
+  }, [collectLatestDraft, showToast])
 
   const handlePdfDirtyChange = useCallback(
     (pdfEdits: PdfEditsData) => {
@@ -522,6 +545,17 @@ export default function App() {
 
           {activeDoc && (
             <>
+              {activeDoc.type === 'excel' && (
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center gap-1 transition-colors"
+                  title="导出首个工作表为 CSV"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  CSV
+                </button>
+              )}
               <button
                 type="button"
                 disabled={saving}
@@ -570,13 +604,13 @@ export default function App() {
               onMarkDirty={handleMarkDirty}
             />
           )}
-          {activeDoc.type === 'excel' && activeDoc.excelData && (
+          {activeDoc.type === 'excel' && activeDoc.univerWorkbook && (
             <ExcelEditor
               key={activeDoc.id}
               ref={excelEditorRef}
               docId={activeDoc.id}
               docName={docName}
-              initialData={activeDoc.excelData}
+              initialData={activeDoc.univerWorkbook}
               onDirtyChange={handleExcelDirtyChange}
               onMarkDirty={handleMarkDirty}
             />

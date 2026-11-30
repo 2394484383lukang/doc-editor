@@ -1,3 +1,4 @@
+import type { IWorkbookData } from '@univerjs/presets'
 import type {
   DocumentSummary,
   ExcelWorkbookData,
@@ -17,6 +18,7 @@ interface StoredDraft {
   id: string
   wordHtml?: string
   excelData?: ExcelWorkbookData
+  univerWorkbook?: Partial<IWorkbookData>
   pdfEdits?: PdfEditsData
 }
 
@@ -127,6 +129,7 @@ export async function saveDocument(doc: StoredDocument): Promise<void> {
       id: doc.id,
       wordHtml: doc.wordHtml,
       excelData: doc.excelData,
+      univerWorkbook: doc.univerWorkbook,
       pdfEdits: doc.pdfEdits,
     }
     tx.objectStore(DRAFT_STORE).put(draft)
@@ -149,7 +152,7 @@ export async function saveDocument(doc: StoredDocument): Promise<void> {
  */
 export async function saveDocumentDraft(
   summary: DocumentSummary,
-  draftData: Pick<StoredDocument, 'wordHtml' | 'excelData' | 'pdfEdits'>,
+  draftData: Pick<StoredDocument, 'wordHtml' | 'excelData' | 'univerWorkbook' | 'pdfEdits'>,
 ): Promise<void> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
@@ -159,6 +162,7 @@ export async function saveDocumentDraft(
       id: summary.id,
       wordHtml: draftData.wordHtml,
       excelData: draftData.excelData,
+      univerWorkbook: draftData.univerWorkbook,
       pdfEdits: draftData.pdfEdits,
     } satisfies StoredDraft)
     tx.oncomplete = () => resolve()
@@ -186,6 +190,7 @@ export async function getDocument(id: string): Promise<StoredDocument | undefine
         ...meta,
         wordHtml: draft.wordHtml,
         excelData: draft.excelData,
+        univerWorkbook: draft.univerWorkbook,
         pdfEdits: draft.pdfEdits,
         originalFile: fileRec?.buffer,
       })

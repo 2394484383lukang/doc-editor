@@ -1,3 +1,5 @@
+import type { IWorkbookData } from '@univerjs/presets'
+
 export type DocType = 'pdf' | 'word' | 'excel'
 
 export interface ExportPermissions {
@@ -135,11 +137,14 @@ export interface StoredDocument {
   size: number
   originalFile?: ArrayBuffer
   wordHtml?: string
+  /** Legacy self-built grid data kept for seamless migration of existing IndexedDB drafts */
   excelData?: ExcelWorkbookData
+  /** Full Univer Sheets workbook snapshot */
+  univerWorkbook?: Partial<IWorkbookData>
   pdfEdits?: PdfEditsData
 }
 
 export type DocumentSummary = Omit<
   StoredDocument,
-  'originalFile' | 'wordHtml' | 'excelData' | 'pdfEdits'
+  'originalFile' | 'wordHtml' | 'excelData' | 'univerWorkbook' | 'pdfEdits'
 >

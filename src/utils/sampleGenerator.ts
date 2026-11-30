@@ -1,9 +1,17 @@
 import { PDFDocument } from '@cantoo/pdf-lib'
-import type { ExcelWorkbookData, StoredDocument } from '../types'
+import {
+  BorderStyleTypes,
+  CellValueType,
+  HorizontalAlign,
+  LocaleType,
+  VerticalAlign,
+  type IWorkbookData,
+} from '@univerjs/presets'
+import type { StoredDocument } from '../types'
 import { generateId } from '../storage/db'
 import { initPdfEdits } from './pdfUtils'
 import { exportHtmlToDocxBlob } from './wordUtils'
-import { exportExcelToXlsxBlob } from './excelUtils'
+import { createEmptyUniverWorkbook, exportUniverToXlsxBlob } from './excelUtils'
 
 export async function createBlankPdfDocument(name = '未命名文档.pdf'): Promise<StoredDocument> {
   const pdfDoc = await PDFDocument.create()
@@ -44,19 +52,6 @@ export function createBlankWordDocument(name = '未命名文档.docx'): StoredDo
 
 export function createBlankExcelDocument(name = '未命名表格.xlsx'): StoredDocument {
   const now = Date.now()
-  const excelData: ExcelWorkbookData = {
-    activeSheetIndex: 0,
-    sheets: [
-      {
-        id: generateId('sheet'),
-        name: 'Sheet1',
-        rows: 40,
-        cols: 16,
-        colWidths: { 0: 140, 1: 120, 2: 120, 3: 140 },
-        cells: {},
-      },
-    ],
-  }
   return {
     id: generateId('doc'),
     name,
@@ -64,7 +59,7 @@ export function createBlankExcelDocument(name = '未命名表格.xlsx'): StoredD
     createdAt: now,
     updatedAt: now,
     size: 1024,
-    excelData,
+    univerWorkbook: createEmptyUniverWorkbook(name),
   }
 }
 
@@ -126,80 +121,194 @@ export async function createSampleWordDocument(): Promise<StoredDocument> {
 }
 
 export async function createSampleExcelDocument(): Promise<StoredDocument> {
-  const excelData: ExcelWorkbookData = {
-    activeSheetIndex: 0,
-    sheets: [
-      {
-        id: generateId('sheet'),
-        name: '费用预算表',
-        rows: 40,
-        cols: 16,
-        colWidths: { 0: 160, 1: 110, 2: 110, 3: 110, 4: 130, 5: 180 },
-        cells: {
-          '0:0': { value: '费用项目', style: { bold: true, bgColor: '#E2E8F0', align: 'center' } },
-          '0:1': { value: '单价 (元)', style: { bold: true, bgColor: '#E2E8F0', align: 'center' } },
-          '0:2': { value: '数量', style: { bold: true, bgColor: '#E2E8F0', align: 'center' } },
-          '0:3': { value: '折扣', style: { bold: true, bgColor: '#E2E8F0', align: 'center' } },
-          '0:4': { value: '小计 (公式)', style: { bold: true, bgColor: '#DBEAFE', align: 'center', color: '#1D4ED8' } },
-          '0:5': { value: '说明', style: { bold: true, bgColor: '#E2E8F0', align: 'center' } },
-
-          '1:0': { value: '云服务器资源' },
-          '1:1': { value: '1200', style: { align: 'right' } },
-          '1:2': { value: '6', style: { align: 'right' } },
-          '1:3': { value: '0.9', style: { align: 'right' } },
-          '1:4': { value: '=B2*C2*D2', style: { align: 'right', bold: true } },
-          '1:5': { value: '半年包年包月折扣' },
-
-          '2:0': { value: '前端监控服务' },
-          '2:1': { value: '480', style: { align: 'right' } },
-          '2:2': { value: '12', style: { align: 'right' } },
-          '2:3': { value: '1', style: { align: 'right' } },
-          '2:4': { value: '=B3*C3*D3', style: { align: 'right', bold: true } },
-          '2:5': { value: '按月计费' },
-
-          '3:0': { value: '域名与 SSL 证书' },
-          '3:1': { value: '350', style: { align: 'right' } },
-          '3:2': { value: '4', style: { align: 'right' } },
-          '3:3': { value: '1', style: { align: 'right' } },
-          '3:4': { value: '=B4*C4*D4', style: { align: 'right', bold: true } },
-          '3:5': { value: '年度续费' },
-
-          '4:0': { value: '设计素材与字体授权' },
-          '4:1': { value: '899', style: { align: 'right' } },
-          '4:2': { value: '2', style: { align: 'right' } },
-          '4:3': { value: '0.85', style: { align: 'right' } },
-          '4:4': { value: '=B5*C5*D5', style: { align: 'right', bold: true } },
-          '4:5': { value: '团队商用授权' },
-
-          '5:0': { value: '合计金额', style: { bold: true, bgColor: '#FEF3C7' } },
-          '5:1': { value: '', style: { bgColor: '#FEF3C7' } },
-          '5:2': { value: '=SUM(C2:C5)', style: { bold: true, bgColor: '#FEF3C7', align: 'right' } },
-          '5:3': { value: '均值:', style: { bgColor: '#FEF3C7', align: 'right' } },
-          '5:4': { value: '=SUM(E2:E5)', style: { bold: true, bgColor: '#FEF3C7', align: 'right', color: '#B45309' } },
-          '5:5': { value: '双击任意单元格即可修改数值或公式', style: { bgColor: '#FEF3C7', color: '#92400E' } },
-        },
-      },
-      {
-        id: generateId('sheet'),
-        name: '团队成员',
-        rows: 40,
-        cols: 16,
-        colWidths: { 0: 120, 1: 140, 2: 180 },
-        cells: {
-          '0:0': { value: '姓名', style: { bold: true, bgColor: '#E2E8F0' } },
-          '0:1': { value: '岗位', style: { bold: true, bgColor: '#E2E8F0' } },
-          '0:2': { value: '负责方向', style: { bold: true, bgColor: '#E2E8F0' } },
-          '1:0': { value: '林默' },
-          '1:1': { value: '高级前端工程师' },
-          '1:2': { value: '富文本与文档架构' },
-          '2:0': { value: '陈晨' },
-          '2:1': { value: '前端工程师' },
-          '2:2': { value: '电子表格与公式引擎' },
-        },
-      },
-    ],
+  const sheet1Id = generateId('sheet')
+  const sheet2Id = generateId('sheet')
+  const thinBorder = {
+    t: { s: BorderStyleTypes.THIN, cl: { rgb: '#CBD5E1' } },
+    b: { s: BorderStyleTypes.THIN, cl: { rgb: '#CBD5E1' } },
+    l: { s: BorderStyleTypes.THIN, cl: { rgb: '#CBD5E1' } },
+    r: { s: BorderStyleTypes.THIN, cl: { rgb: '#CBD5E1' } },
   }
-  const blob = await exportExcelToXlsxBlob(excelData)
+  const headerStyle = {
+    bl: 1,
+    fs: 11,
+    bg: { rgb: '#E2E8F0' },
+    cl: { rgb: '#0F172A' },
+    ht: HorizontalAlign.CENTER,
+    vt: VerticalAlign.MIDDLE,
+    bd: thinBorder,
+  }
+  const numStyle = {
+    ht: HorizontalAlign.RIGHT,
+    vt: VerticalAlign.MIDDLE,
+    bd: thinBorder,
+  }
+  const currencyStyle = {
+    ...numStyle,
+    n: { pattern: '¥#,##0.00' },
+  }
+  const textCellStyle = {
+    vt: VerticalAlign.MIDDLE,
+    bd: thinBorder,
+  }
+  const summaryStyle = {
+    bl: 1,
+    bg: { rgb: '#FEF3C7' },
+    cl: { rgb: '#92400E' },
+    vt: VerticalAlign.MIDDLE,
+    bd: thinBorder,
+  }
+
+  const univerWorkbook: Partial<IWorkbookData> = {
+    id: generateId('wb'),
+    name: '季度预算表_示例.xlsx',
+    appVersion: '3.0.0-alpha',
+    locale: LocaleType.ZH_CN,
+    styles: {},
+    sheetOrder: [sheet1Id, sheet2Id],
+    sheets: {
+      [sheet1Id]: {
+        id: sheet1Id,
+        name: '费用预算表',
+        rowCount: 100,
+        columnCount: 26,
+        defaultColumnWidth: 110,
+        defaultRowHeight: 28,
+        freeze: { xSplit: 0, ySplit: 2, startRow: 2, startColumn: 0 },
+        mergeData: [{ startRow: 0, startColumn: 0, endRow: 0, endColumn: 6 }],
+        columnData: {
+          0: { w: 180 },
+          1: { w: 120 },
+          2: { w: 90 },
+          3: { w: 90 },
+          4: { w: 140 },
+          5: { w: 110 },
+          6: { w: 220 },
+        },
+        rowData: {
+          0: { h: 40 },
+          1: { h: 32 },
+        },
+        cellData: {
+          0: {
+            0: {
+              v: '2026 年度 Q4 项目研发费用预算表（支持公式 / 合并单元格 / 冻结表头 / 筛选排序 / 条件格式）',
+              t: CellValueType.STRING,
+              s: {
+                bl: 1,
+                fs: 13,
+                bg: { rgb: '#1E3A8A' },
+                cl: { rgb: '#FFFFFF' },
+                ht: HorizontalAlign.CENTER,
+                vt: VerticalAlign.MIDDLE,
+              },
+            },
+          },
+          1: {
+            0: { v: '费用项目', t: CellValueType.STRING, s: headerStyle },
+            1: { v: '单价 (元)', t: CellValueType.STRING, s: headerStyle },
+            2: { v: '数量', t: CellValueType.STRING, s: headerStyle },
+            3: { v: '折扣', t: CellValueType.STRING, s: headerStyle },
+            4: {
+              v: '小计 (公式)',
+              t: CellValueType.STRING,
+              s: { ...headerStyle, bg: { rgb: '#DBEAFE' }, cl: { rgb: '#1D4ED8' } },
+            },
+            5: { v: '预算级别', t: CellValueType.STRING, s: headerStyle },
+            6: { v: '说明', t: CellValueType.STRING, s: headerStyle },
+          },
+          2: {
+            0: { v: '云服务器集群资源', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: 1200, t: CellValueType.NUMBER, s: currencyStyle },
+            2: { v: 6, t: CellValueType.NUMBER, s: numStyle },
+            3: { v: 0.9, t: CellValueType.NUMBER, s: { ...numStyle, n: { pattern: '0%' } } },
+            4: { f: '=B3*C3*D3', s: { ...currencyStyle, bl: 1 } },
+            5: { f: '=IF(E3>=5000,"重点审批","常规")', s: { ...textCellStyle, ht: HorizontalAlign.CENTER } },
+            6: { v: '半年包年包月折扣', t: CellValueType.STRING, s: textCellStyle },
+          },
+          3: {
+            0: { v: '前端监控与日志服务', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: 480, t: CellValueType.NUMBER, s: currencyStyle },
+            2: { v: 12, t: CellValueType.NUMBER, s: numStyle },
+            3: { v: 1, t: CellValueType.NUMBER, s: { ...numStyle, n: { pattern: '0%' } } },
+            4: { f: '=B4*C4*D4', s: { ...currencyStyle, bl: 1 } },
+            5: { f: '=IF(E4>=5000,"重点审批","常规")', s: { ...textCellStyle, ht: HorizontalAlign.CENTER } },
+            6: { v: '按月计费', t: CellValueType.STRING, s: textCellStyle },
+          },
+          4: {
+            0: { v: '域名与 SSL 证书', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: 350, t: CellValueType.NUMBER, s: currencyStyle },
+            2: { v: 4, t: CellValueType.NUMBER, s: numStyle },
+            3: { v: 1, t: CellValueType.NUMBER, s: { ...numStyle, n: { pattern: '0%' } } },
+            4: { f: '=B5*C5*D5', s: { ...currencyStyle, bl: 1 } },
+            5: { f: '=IF(E5>=5000,"重点审批","常规")', s: { ...textCellStyle, ht: HorizontalAlign.CENTER } },
+            6: { v: '年度续费', t: CellValueType.STRING, s: textCellStyle },
+          },
+          5: {
+            0: { v: '设计素材与字体授权', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: 899, t: CellValueType.NUMBER, s: currencyStyle },
+            2: { v: 2, t: CellValueType.NUMBER, s: numStyle },
+            3: { v: 0.85, t: CellValueType.NUMBER, s: { ...numStyle, n: { pattern: '0%' } } },
+            4: { f: '=B6*C6*D6', s: { ...currencyStyle, bl: 1 } },
+            5: { f: '=IF(E6>=5000,"重点审批","常规")', s: { ...textCellStyle, ht: HorizontalAlign.CENTER } },
+            6: { v: '团队商用授权', t: CellValueType.STRING, s: textCellStyle },
+          },
+          6: {
+            0: { v: '合计金额', t: CellValueType.STRING, s: summaryStyle },
+            1: { v: '', s: summaryStyle },
+            2: { f: '=SUM(C3:C6)', s: { ...summaryStyle, ht: HorizontalAlign.RIGHT } },
+            3: { v: '均值:', t: CellValueType.STRING, s: { ...summaryStyle, ht: HorizontalAlign.RIGHT } },
+            4: {
+              f: '=SUM(E3:E6)',
+              s: { ...summaryStyle, ht: HorizontalAlign.RIGHT, n: { pattern: '¥#,##0.00' } },
+            },
+            5: {
+              f: '=AVERAGE(E3:E6)',
+              s: { ...summaryStyle, ht: HorizontalAlign.RIGHT, n: { pattern: '¥#,##0.00' } },
+            },
+            6: {
+              v: '支持 400+ Excel 公式、拖拽填充、筛选排序与条件格式',
+              t: CellValueType.STRING,
+              s: summaryStyle,
+            },
+          },
+        },
+      },
+      [sheet2Id]: {
+        id: sheet2Id,
+        name: '团队成员',
+        rowCount: 100,
+        columnCount: 26,
+        defaultColumnWidth: 120,
+        defaultRowHeight: 28,
+        columnData: { 0: { w: 120 }, 1: { w: 160 }, 2: { w: 220 } },
+        cellData: {
+          0: {
+            0: { v: '姓名', t: CellValueType.STRING, s: headerStyle },
+            1: { v: '岗位', t: CellValueType.STRING, s: headerStyle },
+            2: { v: '负责方向', t: CellValueType.STRING, s: headerStyle },
+          },
+          1: {
+            0: { v: '林默', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: '高级前端工程师', t: CellValueType.STRING, s: textCellStyle },
+            2: { v: '富文本与文档架构', t: CellValueType.STRING, s: textCellStyle },
+          },
+          2: {
+            0: { v: '陈晨', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: '前端工程师', t: CellValueType.STRING, s: textCellStyle },
+            2: { v: 'Canvas 电子表格与公式引擎', t: CellValueType.STRING, s: textCellStyle },
+          },
+          3: {
+            0: { v: '周远', t: CellValueType.STRING, s: textCellStyle },
+            1: { v: '图形引擎工程师', t: CellValueType.STRING, s: textCellStyle },
+            2: { v: 'PDF 标注签章与权限加密', t: CellValueType.STRING, s: textCellStyle },
+          },
+        },
+      },
+    },
+  }
+
+  const blob = await exportUniverToXlsxBlob(univerWorkbook)
   const buf = await blob.arrayBuffer()
   const now = Date.now()
   return {
@@ -210,7 +319,7 @@ export async function createSampleExcelDocument(): Promise<StoredDocument> {
     updatedAt: now,
     size: buf.byteLength,
     originalFile: buf,
-    excelData,
+    univerWorkbook,
   }
 }
 
