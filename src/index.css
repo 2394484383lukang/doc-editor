@@ -1,0 +1,156 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+}
+
+/* Word (TipTap) Editor Paper Styling */
+.word-prose {
+  outline: none;
+  min-height: 900px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #1e293b;
+}
+
+.word-prose h1 {
+  font-size: 2em;
+  font-weight: 700;
+  margin: 0.75em 0 0.4em;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.word-prose h2 {
+  font-size: 1.5em;
+  font-weight: 700;
+  margin: 0.7em 0 0.35em;
+  line-height: 1.35;
+  color: #0f172a;
+}
+
+.word-prose h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  margin: 0.6em 0 0.3em;
+  color: #0f172a;
+}
+
+.word-prose p {
+  margin: 0.45em 0;
+}
+
+.word-prose ul {
+  list-style-type: disc;
+  padding-left: 1.6em;
+  margin: 0.5em 0;
+}
+
+.word-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.6em;
+  margin: 0.5em 0;
+}
+
+.word-prose li p {
+  margin: 0.15em 0;
+}
+
+.word-prose blockquote {
+  border-left: 3px solid #3b82f6;
+  padding-left: 1em;
+  margin: 0.75em 0;
+  color: #475569;
+  background: #f8fafc;
+  padding-top: 0.25em;
+  padding-bottom: 0.25em;
+}
+
+.word-prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1em 0;
+  table-layout: fixed;
+}
+
+.word-prose table td,
+.word-prose table th {
+  border: 1px solid #cbd5e1;
+  padding: 8px 10px;
+  vertical-align: top;
+  position: relative;
+  min-width: 60px;
+}
+
+.word-prose table th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+.word-prose table .selectedCell:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.15);
+  pointer-events: none;
+}
+
+.word-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin: 0.5em 0;
+}
+
+.word-prose hr {
+  border: none;
+  border-top: 1px solid #cbd5e1;
+  margin: 1.2em 0;
+}
+
+.word-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-paper {
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+}
